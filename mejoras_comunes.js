@@ -1487,3 +1487,4 @@
   // ---- e) lámina del EPP más clara
   try { if (typeof S !== 'undefined' && S.c5ep_que && !S.c5ep_que.__mj100) { const f = S.c5ep_que; S.c5ep_que = function () { return String(f.apply(this, arguments)).replace('Protege de lo que el control no alcanzó a eliminar', 'Te protege del peligro que no se pudo eliminar'); }; S.c5ep_que.__mj100 = true; } } catch (e) {}
 })();
+;(function(){try{if(window.__mjCopy)return;window.__mjCopy=1;function put(){if(document.getElementById('mjDerechos'))return;var d=document.createElement('div');d.id='mjDerechos';d.style.cssText='text-align:center;font:11px/1.4 Arial,sans-serif;color:#7a8794;opacity:.8;padding:14px 12px 18px;user-select:none';d.textContent='© 2026 Integra Prevención SpA. Todos los derechos reservados. Prohibida su copia o reproducción.';document.body.appendChild(d)}if(document.body)put();else document.addEventListener('DOMContentLoaded',put);window.addEventListener('load',put)}catch(e){}})();
