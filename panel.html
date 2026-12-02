@@ -70,6 +70,7 @@ try {
 AUTH.h = await rutHash(AUTH.rut); const r = await fetch(URL_API + '?panel=' + AUTH.h + '&k=' + encodeURIComponent(AUTH.k)).then(r => r.json());
 if (!r.ok) { try { localStorage.removeItem('perello_panel_cache'); sessionStorage.removeItem('perello_panel_auth'); } catch (e) {} const n = AUTH.nuevo; AUTH = null;
 return login(n ? 'RUT o clave incorrectos, o este RUT no tiene panel de jefatura. Si no recuerdas tu clave, contacta a administración.' : ''); }
+if (AUTH.nuevo && window.IntegraAuth) IntegraAuth.vincular(AUTH.rut, AUTH.k);
 if (AUTH.nuevo) { delete AUTH.nuevo; try { const rec = $('#rec'); if (!rec || rec.checked) { const p = JSON.parse(localStorage.getItem('perello_cap_persona') || '{}'); localStorage.setItem('perello_cap_persona', JSON.stringify(Object.assign(p, { name: (r.user || {}).nombre || p.name, rut: AUTH.rut, k: AUTH.k }))); } else sessionStorage.setItem('perello_panel_auth', JSON.stringify(AUTH)); } catch (e) {} }
 D = r; try { localStorage.setItem('perello_panel_cache', JSON.stringify(Object.assign({}, r, { _rut: AUTH.rut }))); } catch (e) {} pintar();
 } catch (e) { if (!enFondo) login('No se pudo conectar. Revisa tu internet e intenta de nuevo.'); }
@@ -188,4 +189,14 @@ $('#qJ').oninput = e => { qJ = e.target.value; clearTimeout(window.__tj); window
 (async function () { if (!AUTH) return login(); AUTH.h = await rutHash(AUTH.rut); let pre = null;
 try { pre = JSON.parse(localStorage.getItem('perello_panel_cache') || 'null'); } catch (e) {}
 if (pre && pre.ok && pre._rut === AUTH.rut) { D = pre; pintar(); cargar(true); } else cargar(); })();
-</script></body></html>
+</script><script src="integra-auth.js?v=2"></script>
+<script>
+(function(){
+  IntegraAuth.init({sistema:'panel-perello',grupo:'perello',empresa:'Perelló',microsoft:false,
+    alIngresar:function(rut,clave){AUTH={rut:fmtRut(rut),k:clave,nuevo:true};cargar();return true;}});
+  var ol=login;
+  login=function(){ol.apply(this,arguments);IntegraAuth.montar(document.querySelector('.login'));};
+  if(document.querySelector('.login'))IntegraAuth.montar(document.querySelector('.login'));
+})();
+</script>
+</body></html>

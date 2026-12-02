@@ -7908,4 +7908,17 @@ window.MARCA = { nombre: 'Perelló', c1: '#0F543A', c2: '#8C7548', fuente: 'Geor
   } catch (e) { console.log('firma natural: ' + e); }
 })();
 </script>
+<script src="integra-auth.js?v=2"></script>
+<script>
+(function(){
+  IntegraAuth.init({sistema:'capacitaciones-perello',grupo:'perello',empresa:'Perelló',microsoft:false,
+    alIngresar:async function(rut,clave){await identificar(rut,false,clave);return !!(RUTA&&RUTA.persona);}});
+  var oid=identificar;
+  identificar=async function(rut,sil,clave){var r=await oid.apply(this,arguments);
+    try{if(!sil&&RUTA&&RUTA.persona&&clave)IntegraAuth.vincular(RUTA.rut,String(clave).trim());}catch(e){} return r;};
+  var orh=renderHome;
+  renderHome=function(){orh.apply(this,arguments);var f=document.querySelector('#ruta form.login');if(f)IntegraAuth.montar(f.parentNode);};
+  var f0=document.querySelector('#ruta form.login');if(f0)IntegraAuth.montar(f0.parentNode);
+})();
+</script>
 </body></html>
