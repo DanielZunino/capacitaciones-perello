@@ -6170,7 +6170,7 @@ function ds44StartMod(m) {
 function ds44ModDone() {
   if (st.repaso) return finRepaso();
   const m = st.mod, tot = ds44Quiz(m).length, err = st.errors.length, now = new Date();
-  const rec = { id: m.id, ts: now.getTime(), fecha: dmy(now), errores: err, modalidad: st.modal || 'presencial', dirige: st.dirige ? st.dirige.nombre : '' };
+  const rec = { id: m.id, ts: now.getTime(), fecha: dmy(now), errores: err, preg: tot, min: Math.max(1, Math.round((now.getTime() - st.start) / 60000)), modalidad: st.modal || 'presencial', dirige: st.dirige ? st.dirige.nombre : '' };
   st.prog = st.prog || { mods: [], certs: [] }; st.prog.mods.push(rec);
   SFX.play('win');
   show('s-ds44');
@@ -6200,18 +6200,21 @@ function ds44Sign() {
   show('s-result'); SFX.play('win'); setTimeout(sizeSig, 60); st.firmaGuia = false; firmaAviso = false;
   VOZ.say('¡Felicitaciones, completaste el curso de ocho horas! Marca los dos compromisos y firma con tu dedo en el recuadro blanco.', () => { st.firmaGuia = true; guiaFirma(); });
 }
+function ds44Nota(err, tot) { tot = tot || 6; const pct = Math.max(0, Math.min(1, (tot - err) / tot)); const n = pct >= 0.6 ? 4 + 3 * (pct - 0.6) / 0.4 : 1 + 3 * pct / 0.6; return { pct: Math.round(pct * 100), nota: Math.round(n * 10) / 10 }; }
 function ds44Datos() {
   const E = st.E && st.E.n === 6 ? st.E : ds44Estado();
-  const mods = DS44.modulos.map(m => ({ id: m.id, fecha: E.done[m.id].fecha, ts: E.done[m.id].ts, errores: E.done[m.id].errores || 0, modalidad: E.done[m.id].modalidad || 'presencial', dirige: E.done[m.id].dirige || '' }));
+  const mods = DS44.modulos.map(m => ({ id: m.id, fecha: E.done[m.id].fecha, ts: E.done[m.id].ts, errores: E.done[m.id].errores || 0, preg: E.done[m.id].preg || (DS44.modulos.find(x => x.id === m.id).quiz || []).length || 6, min: E.done[m.id].min || 0, modalidad: E.done[m.id].modalidad || 'presencial', dirige: E.done[m.id].dirige || '' }));
+  mods.forEach(m => { const q = ds44Nota(m.errores, m.preg); m.nota = q.nota; m.pct = q.pct; });
+  const notaF = Math.round(mods.reduce((a, m) => a + m.nota, 0) / mods.length * 10) / 10, pctF = Math.round(mods.reduce((a, m) => a + m.pct, 0) / mods.length), minReg = mods.reduce((a, m) => a + (m.min || 0), 0);
   const ts = mods.map(m => m.ts), ini = Math.min(...ts), fin = Math.max(...ts);
-  return { titulo: 'REGISTRO DEL CURSO DS 44', code: st.code, name: st.name, rut: st.rut, mods, ini: dmy(new Date(ini)), fin: dmy(new Date(fin)),
+  return { notaF, pctF, minReg, titulo: 'REGISTRO DEL CURSO DS 44', code: st.code, name: st.name, rut: st.rut, mods, ini: dmy(new Date(ini)), fin: dmy(new Date(fin)),
     vence: dmy(addYears(fin, DS44.vigenciaAnios)), venceTs: addYears(fin, DS44.vigenciaAnios).getTime(), emision: dmy(st.date), date: st.date, sig: sigImg() };
 }
 function ds44CoverOpts(D) {
   return { name: D.name, rut: D.rut, date: D.date, code: D.code, sig: D.sig, titulo: 'CERTIFICADO', otorga: 'Se otorga el presente certificado a',
     p1: 'por haber aprobado el ', p2: 'curso de 8 horas', p3: ' de seguridad y salud en el trabajo', tema: 'Capacitación general en SST · DS 44, art. 16',
     linea: `realizado en Perelló del ${D.ini} al ${D.fin}  ·  vigente hasta el ${D.vence}`, sello: ['DS 44', '8 h', 'APROBADO'],
-    foot: 'Código de verificación ' + D.code + '  ·  Emitido ' + D.emision + '  ·  6 módulos · 480 min' };
+    foot: 'Código de verificación ' + D.code + '  ·  Emitido ' + D.emision + '  ·  6 módulos · 480 min · Nota final ' + D.notaF.toFixed(1) + ' · Logro ' + D.pctF + '%' };
 }
 function ds44Detail(D) {
   const W = 1654, H = 2339, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
@@ -6242,16 +6245,16 @@ function ds44Detail(D) {
     wrap(m.title, cols[1] + 8, 450, 23, `bold 18px ${sans}`, '#0B3D2A'); const y1 = y; y = y0;
     wrap(m.cont, cols[2] + 8, 480, 23, `17px ${sans}`, '#30363D'); const y2 = y; y = y0;
     c.fillStyle = '#0B3D2A'; c.font = `18px ${sans}`; c.fillText(m.dur + ' min', cols[3] + 8, y); c.fillText(r.fecha || '—', cols[4] + 8, y);
-    c.fillStyle = '#2E7D32'; c.font = `bold 18px ${sans}`; c.fillText('Logrado', cols[5] + 8, y);
-    c.fillStyle = '#5A5F66'; c.font = `15px ${sans}`; c.fillText((r.modalidad === 'distancia' ? 'A distancia · ' : r.modalidad === 'digital' ? '' : 'Presencial · ') + (r.errores ? r.errores + ' rep.' : 'sin rep.'), cols[5] + 8, y + 22);
+    c.fillStyle = '#2E7D32'; c.font = `bold 18px ${sans}`; c.fillText('Nota ' + r.nota.toFixed(1) + ' · ' + r.pct + '%', cols[5] + 8, y);
+    c.fillStyle = '#5A5F66'; c.font = `14px ${sans}`; c.fillText((r.modalidad === 'distancia' ? 'A distancia · ' : r.modalidad === 'digital' ? '' : 'Pres. · ') + (r.errores ? r.errores + ' rep.' : 'sin rep.') + (r.min ? ' · ' + r.min + ' min' : ''), cols[5] + 8, y + 22);
     y = Math.max(y1, y2, y0 + 46) + 16; });
-  c.fillStyle = '#FFF4CC'; c.fillRect(L, y - 26, Wt, 38); c.fillStyle = '#0B3D2A'; c.font = `bold 19px ${sans}`; c.fillText('TOTAL', cols[1] + 8, y); c.fillText(DS44_TOTAL + ' min', cols[3] + 8, y); c.fillText(D.ini + ' a ' + D.fin, cols[4] + 8, y); y += 46;
+  c.fillStyle = '#FFF4CC'; c.fillRect(L, y - 26, Wt, 38); c.fillStyle = '#0B3D2A'; c.font = `bold 19px ${sans}`; c.fillText('TOTAL', cols[1] + 8, y); c.fillText(DS44_TOTAL + ' min', cols[3] + 8, y); c.font = `bold 15px ${sans}`; c.fillText(D.ini === D.fin ? D.ini : D.ini.slice(0, 5) + ' a ' + D.fin, cols[4] + 8, y); c.font = `bold 19px ${sans}`; c.fillText('Nota final ' + D.notaF.toFixed(1), cols[5] + 8, y); y += 46;
   section(4, 'Contenidos tratados');
   DS44.modulos.forEach((m, i) => { const t = ds44Learn(m).map(l => l.t).join(' · '); c.fillStyle = '#1565C0'; c.font = `bold 18px ${sans}`; c.fillText('M' + (i + 1), L, y); wrap(t, L + 50, Wt - 50, 23, `17px ${sans}`, '#30363D'); y += 3; });
   section(5, 'Marco normativo');
   DS44.norma.concat(['DS 594/1999 MINSAL: condiciones sanitarias y ambientales básicas en los lugares de trabajo (EPP, ruido, prevención de incendios y señalización).']).forEach(n => { c.fillStyle = '#2E7D32'; c.font = `bold 19px ${sans}`; c.fillText('§', L, y); wrap(n, L + 28, Wt - 28, 24, `17px ${sans}`, '#30363D'); y += 2; });
   section(6, 'Evaluación y compromiso');
-  wrap('Evaluación formativa al término de cada módulo: las respuestas incorrectas se retroalimentan y se repiten hasta lograr el 100% de respuestas correctas. Resultado: APROBADO (6 de 6 módulos logrados). El participante se comprometió a aplicar lo aprendido en su trabajo diario y a avisar de inmediato cualquier condición peligrosa.', L, Wt, 25, `18px ${sans}`, '#30363D');
+  wrap('Evaluación formativa al término de cada módulo: las respuestas incorrectas se retroalimentan y se repiten hasta lograr el 100% de respuestas correctas. Resultado: APROBADO (6 de 6 módulos logrados) · Nota final ' + D.notaF.toFixed(1) + ' (escala 1,0 a 7,0; aprobación 4,0) · Porcentaje de logro ' + D.pctF + '% · Tiempo efectivo registrado en el sistema: ' + D.minReg + ' min en los módulos de evaluación en línea; duración total del curso: ' + DS44_TOTAL + ' min (8 horas). '+' El participante se comprometió a aplicar lo aprendido en su trabajo diario y a avisar de inmediato cualquier condición peligrosa.', L, Wt, 25, `18px ${sans}`, '#30363D');
   const fy = Math.max(y + 70, H - 400);
   const q = qrCanvas(valUrl(D.code), 220); c.drawImage(q, L, fy);
   c.fillStyle = '#5A5F66'; c.font = `bold 19px ${sans}`; c.textAlign = 'center'; c.fillText('Escanea para validar', L + 110, fy + 246); c.textAlign = 'left';
@@ -6284,7 +6287,7 @@ function ds44Cert() {
   guiar('¡Felicitaciones! Aquí está tu certificado del curso. Toca el botón amarillo para descargarlo en PDF.', 'bDl', 'DESCARGAR', '');
   try { st.pdf = ds44Pdf(cv, det, st.code); } catch (e) { st.pdf = null; }
   const data = { accion: 'ds44_cert', codigo: st.code, hash: st.hash, nombre: st.name, rut: st.rut, ini: D.ini, fin: D.fin, vence: D.vence, venceTs: D.venceTs,
-    mods: JSON.stringify(D.mods.map(m => ({ id: m.id, fecha: m.fecha, errores: m.errores, modalidad: m.modalidad || 'presencial', dirige: m.dirige || '' }))), firma: sigData(), archivo: fileName(),
+    mods: JSON.stringify(D.mods.map(m => ({ id: m.id, fecha: m.fecha, errores: m.errores, preg: m.preg, min: m.min || 0, nota: m.nota, pct: m.pct, modalidad: m.modalidad || 'presencial', dirige: m.dirige || '' }))), notaF: D.notaF, pctF: D.pctF, minReg: D.minReg, firma: sigData(), archivo: fileName(),
     pdf: st.pdf ? st.pdf.output('datauristring').split(',')[1] : '' };
   $('sent').textContent = 'Registrando tu certificado…';
   fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data) })
