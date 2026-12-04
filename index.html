@@ -6201,6 +6201,52 @@ function ds44Sign() {
   VOZ.say('¡Felicitaciones, completaste el curso de ocho horas! Marca los dos compromisos y firma con tu dedo en el recuadro blanco.', () => { st.firmaGuia = true; guiaFirma(); });
 }
 function ds44Nota(err, tot) { tot = tot || 6; const pct = Math.max(0, Math.min(1, (tot - err) / tot)); const n = pct >= 0.6 ? 4 + 3 * (pct - 0.6) / 0.4 : 1 + 3 * pct / 0.6; return { pct: Math.round(pct * 100), nota: Math.round(n * 10) / 10 }; }
+
+function ds44Norm(D) {
+  D.mods.forEach(m => { if (m.preg == null) m.preg = 6; if (m.nota == null) { const q = ds44Nota(m.errores || 0, m.preg); m.nota = q.nota; m.pct = q.pct; } });
+  if (D.notaF == null) { D.notaF = Math.round(D.mods.reduce((a, m) => a + m.nota, 0) / D.mods.length * 10) / 10; D.pctF = Math.round(D.mods.reduce((a, m) => a + m.pct, 0) / D.mods.length); D.minReg = D.mods.reduce((a, m) => a + (m.min || 0), 0); }
+  return D;
+}
+function ds44Hojas(D) {
+  ds44Norm(D);
+  const W = 1654, H = 2339, sans = 'Arial, Helvetica, sans-serif', L = 100, R = W - 100, Wt = R - L, out = [];
+  const strip = h => String(h || '').replace(/<\/?(br|p|li|ul|ol|div)\b[^>]*>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+  DS44.modulos.forEach((m, i) => {
+    const r = D.mods.find(x => x.id === m.id) || {}, cards = ds44Learn(m).filter(cd => cd && cd.t);
+    const draw = fs => {
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'); let y = 0;
+      const wrap = (txt, x, maxW, lh, font, color) => { c.font = font; c.fillStyle = color; let line = ''; for (const w of String(txt).split(' ')) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { c.fillText(line, x, y); y += lh; line = w; } else line = t; } if (line) { c.fillText(line, x, y); y += lh; } };
+      c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+      c.fillStyle = '#0B3D2A'; c.fillRect(0, 0, W, 200); c.fillStyle = '#FFC20E'; c.fillRect(0, 200, W, 10);
+      c.textAlign = 'left'; c.fillStyle = '#FFC20E'; c.font = `bold 25px ${sans}`; c.fillText('PERELLÓ · CONSERVAS LOS ANGELES  ·  CAPACITACIÓN EN SEGURIDAD Y SALUD EN EL TRABAJO', L, 66);
+      c.fillStyle = '#fff'; c.font = `bold 46px ${sans}`; c.fillText('RESUMEN DEL CURSO DS 44 · MÓDULO ' + (i + 1) + ' DE 6', L, 132);
+      c.fillStyle = '#C9CDD2'; c.font = `23px ${sans}`; c.fillText('Curso de 8 horas · DS 44/2023 art. 16 · Participante: ' + D.name + ' · RUN ' + D.rut, L, 174);
+      c.textAlign = 'right'; c.fillStyle = '#FFC20E'; c.font = `bold 25px "Courier New", monospace`; c.fillText(D.code, R, 66); c.textAlign = 'left';
+      y = 270; wrap(m.title, L, Wt, 48, `bold 38px ${sans}`, '#1F2328'); y += 4;
+      c.fillStyle = '#F6F7F8'; c.fillRect(L, y - 20, Wt, 52); c.fillStyle = '#1F2328'; c.font = `bold 20px ${sans}`;
+      c.fillText('Duración: ' + m.dur + ' min', L + 16, y + 14); c.fillText('Fecha: ' + (r.fecha || '—'), L + 330, y + 14);
+      c.fillStyle = '#2E7D32'; c.fillText('Nota ' + Number(r.nota).toFixed(1) + ' · Logro ' + r.pct + '%', L + 620, y + 14);
+      c.fillStyle = '#5A5F66'; c.font = `18px ${sans}`; c.fillText(r.min ? 'Tiempo registrado: ' + r.min + ' min' : '', L + 1000, y + 14); y += 74;
+      c.fillStyle = '#FFC20E'; c.fillRect(L, y - 24, 7, 30); c.fillStyle = '#1F2328'; c.font = `bold 24px ${sans}`; c.fillText('Objetivo del módulo', L + 20, y); y += 36;
+      wrap('Que la persona trabajadora conozca y aplique en su trabajo diario, según la Guía Técnica de capacitación (DS 44, art. 16): ' + String(m.cont || m.title).replace(/^./, ch => ch.toLowerCase()) + '.', L, Wt, fs + 9, `${fs + 1}px ${sans}`, '#30363D'); y += 12;
+      c.fillStyle = '#FFC20E'; c.fillRect(L, y - 24, 7, 30); c.fillStyle = '#1F2328'; c.font = `bold 24px ${sans}`; c.fillText('Contenidos clave, qué hacer y qué evitar', L + 20, y); y += 38;
+      cards.forEach((cd, k) => {
+        c.fillStyle = '#FFC20E'; c.font = `bold ${fs + 2}px ${sans}`; c.fillText((k + 1) + '.', L, y);
+        wrap(cd.t, L + 38, Wt - 38, fs + 9, `bold ${fs + 2}px ${sans}`, '#1F2328');
+        wrap(strip(cd.x), L + 38, Wt - 38, fs + 8, `${fs}px ${sans}`, '#30363D');
+        if (cd.k) wrap('Recuerde: ' + strip(cd.k), L + 38, Wt - 38, fs + 8, `bold ${fs}px ${sans}`, '#2E7D32');
+        y += 9;
+      });
+      c.fillStyle = '#F6F7F8'; c.fillRect(0, H - 120, W, 120); c.fillStyle = '#1F2328'; c.font = `bold 20px ${sans}`;
+      c.fillText('Relator: ' + RELATOR.nombre + ' · ' + RELATOR.reg + ' · Integra Prevención SpA', L, H - 66);
+      c.fillStyle = '#5A5F66'; c.font = `18px ${sans}`; c.fillText('Hoja ' + (i + 1) + ' de 6 · Código de verificación ' + D.code + ' · ' + APP_URL.replace(/^https?:\/\//, '') + '?validar=' + D.code, L, H - 34);
+      return { cv, y };
+    };
+    let fs = 19, res = draw(fs); while (res.y > H - 140 && fs > 12) { fs--; res = draw(fs); }
+    out.push(res.cv);
+  });
+  return out;
+}
 function ds44Datos() {
   const E = st.E && st.E.n === 6 ? st.E : ds44Estado();
   const mods = DS44.modulos.map(m => ({ id: m.id, fecha: E.done[m.id].fecha, ts: E.done[m.id].ts, errores: E.done[m.id].errores || 0, preg: E.done[m.id].preg || (DS44.modulos.find(x => x.id === m.id).quiz || []).length || 6, min: E.done[m.id].min || 0, modalidad: E.done[m.id].modalidad || 'presencial', dirige: E.done[m.id].dirige || '' }));
@@ -6211,12 +6257,14 @@ function ds44Datos() {
     vence: dmy(addYears(fin, DS44.vigenciaAnios)), venceTs: addYears(fin, DS44.vigenciaAnios).getTime(), emision: dmy(st.date), date: st.date, sig: sigImg() };
 }
 function ds44CoverOpts(D) {
+  ds44Norm(D);
   return { name: D.name, rut: D.rut, date: D.date, code: D.code, sig: D.sig, titulo: 'CERTIFICADO', otorga: 'Se otorga el presente certificado a',
     p1: 'por haber aprobado el ', p2: 'curso de 8 horas', p3: ' de seguridad y salud en el trabajo', tema: 'Capacitación general en SST · DS 44, art. 16',
     linea: `realizado en Perelló del ${D.ini} al ${D.fin}  ·  vigente hasta el ${D.vence}`, sello: ['DS 44', '8 h', 'APROBADO'],
     foot: 'Código de verificación ' + D.code + '  ·  Emitido ' + D.emision + '  ·  6 módulos · 480 min · Nota final ' + D.notaF.toFixed(1) + ' · Logro ' + D.pctF + '%' };
 }
 function ds44Detail(D) {
+  ds44Norm(D);
   const W = 1654, H = 2339, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   const sans = 'Arial, Helvetica, sans-serif', L = 100, R = W - 100, Wt = R - L;
   c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
@@ -6254,7 +6302,7 @@ function ds44Detail(D) {
   section(5, 'Marco normativo');
   DS44.norma.concat(['DS 594/1999 MINSAL: condiciones sanitarias y ambientales básicas en los lugares de trabajo (EPP, ruido, prevención de incendios y señalización).']).forEach(n => { c.fillStyle = '#2E7D32'; c.font = `bold 19px ${sans}`; c.fillText('§', L, y); wrap(n, L + 28, Wt - 28, 24, `17px ${sans}`, '#30363D'); y += 2; });
   section(6, 'Evaluación y compromiso');
-  wrap('Evaluación formativa al término de cada módulo: las respuestas incorrectas se retroalimentan y se repiten hasta lograr el 100% de respuestas correctas. Resultado: APROBADO (6 de 6 módulos logrados) · Nota final ' + D.notaF.toFixed(1) + ' (escala 1,0 a 7,0; aprobación 4,0) · Porcentaje de logro ' + D.pctF + '% · Tiempo efectivo registrado en el sistema: ' + D.minReg + ' min en los módulos de evaluación en línea; duración total del curso: ' + DS44_TOTAL + ' min (8 horas). '+' El participante se comprometió a aplicar lo aprendido en su trabajo diario y a avisar de inmediato cualquier condición peligrosa.', L, Wt, 25, `18px ${sans}`, '#30363D');
+  wrap('Evaluación formativa al término de cada módulo: las respuestas incorrectas se retroalimentan y se repiten hasta lograr el 100% de respuestas correctas. Resultado: APROBADO (6 de 6 módulos logrados) · Nota final ' + D.notaF.toFixed(1) + ' (escala 1,0 a 7,0; aprobación 4,0) · Porcentaje de logro ' + D.pctF + '% · ' + (D.minReg ? 'Tiempo registrado en el sistema: ' + D.minReg + ' min en los módulos de evaluación en línea · ' : '') + 'Duración total del curso: ' + DS44_TOTAL + ' min (8 horas). '+' El participante se comprometió a aplicar lo aprendido en su trabajo diario y a avisar de inmediato cualquier condición peligrosa.', L, Wt, 25, `18px ${sans}`, '#30363D');
   const fy = Math.max(y + 70, H - 400);
   const q = qrCanvas(valUrl(D.code), 220); c.drawImage(q, L, fy);
   c.fillStyle = '#5A5F66'; c.font = `bold 19px ${sans}`; c.textAlign = 'center'; c.fillText('Escanea para validar', L + 110, fy + 246); c.textAlign = 'left';
@@ -6267,12 +6315,14 @@ function ds44Detail(D) {
   c.fillStyle = '#0B3D2A'; c.fillRect(0, H - 86, W, 86);
   c.fillStyle = '#C9CDD2'; c.font = `18px ${sans}`; c.fillText('Emitido el ' + D.emision + ' por el sistema de capacitaciones Perelló · Validación: ' + APP_URL.replace(/^https?:\/\//, '') + '?validar=' + D.code, W / 2, H - 36);
   c.textAlign = 'left';
+  cv._D = D;
   return cv;
 }
 function ds44Pdf(cover, det, code) {
   const { jsPDF } = window.jspdf; const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   pdf.addImage(cover.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 297, 210); pdf.link(12, 146, 20, 20, { url: valUrl(code) });
   pdf.addPage('a4', 'portrait'); pdf.addImage(det.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297); pdf.link(13, 250, 30, 30, { url: valUrl(code) });
+  if (det._D) ds44Hojas(det._D).forEach(h => { pdf.addPage('a4', 'portrait'); pdf.addImage(h.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, 210, 297); });
   return pdf;
 }
 function ds44Cert() {
