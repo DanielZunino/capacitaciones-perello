@@ -45,7 +45,7 @@ const $ = s => document.querySelector(s), esc = s => String(s == null ? '' : s).
 const col = p => p === null ? '#90A4AE' : p >= .9 ? '#2E7D32' : p >= .7 ? '#F9A825' : '#C62828';
 const pct = (a, b) => b ? a / b : null, fp = p => p === null ? '—' : Math.round(p * 100) + '%';
 const bar = p => `<div class="bar"><i style="width:${p === null ? 0 : Math.round(p * 100)}%;background:${col(p)}"></i></div>`;
-let D = null, AUTH = null, vista = 'resumen', fPer = 'todos', fRep = 'Abierto', fSuc = '', q = '', fTipo = '', fIns = '', qJ = '';
+let FI = null, fQ = '', fCat = '', D = null, AUTH = null, vista = 'resumen', fPer = 'todos', fRep = 'Abierto', fSuc = '', q = '', fTipo = '', fIns = '', qJ = '';
 const TIPOS = [['', 'Todos'], ['Planta', '🏭 Planta'], ['Temporero', '🍂 Temporeros'], ['Administrativo', '💼 Administrativos']];
 const bTipo = t => t === 'Temporero' ? '<span class="bdg" style="background:#FFF0E0;color:#B84A00">🍂 Temporero</span>' : t === 'Administrativo' ? '<span class="bdg gr">💼 Administrativo</span>' : '<span class="bdg ok">🏭 Planta</span>';
 const cleanRut = r => String(r || '').toUpperCase().replace(/[^0-9K]/g, '');
@@ -84,10 +84,10 @@ function pintar() {
 const u = D.user, P = D.personas, R = D.reportes, T = resumenDe(P, R);
 $('#app').innerHTML = `<div class="top"><img src="${LOGO}" alt="Perelló"><div class="tt"><b>PANEL DE PREVENCIÓN</b><span>${esc(u.nombre)} · ${u.rol === 'admin' ? 'Administrador · todas las plantas' : 'Jefatura · ' + esc(u.suc || 'todas las plantas')}</span></div>
 <span style="font-size:12px;color:#6B7280">Datos al ${esc(D.act || '—')}</span><button class="lnk" id="ref">↻ Actualizar</button><a class="volver" href="./">⬅ Volver al portal</a><button class="lnk" id="sal">Cerrar sesión</button></div>
-<div class="wrap"><div class="tabs">${[['resumen', 'Resumen'], ['personas', 'Trabajadores']].concat(D.pendientes ? [['inscripciones', 'Inscripciones', D.pendientes.length]] : []).concat(D.reportes.length ? [['reportes', 'Reportes', T.rep]] : []).concat(D.jefaturas ? [['jefaturas', 'Jefaturas']] : []).map(([k, t, c]) => `<button class="tab${vista === k ? ' on' : ''}" data-v="${k}">${t}${c ? `<span class="ct">${c}</span>` : ''}</button>`).join('')}</div><div id="cont"></div></div>`;
+<div class="wrap"><div class="tabs">${[['resumen', 'Resumen'], ['personas', 'Trabajadores']].concat(u.rol === 'admin' ? [['fisc', '🔎 Fiscalización']] : []).concat(D.pendientes ? [['inscripciones', 'Inscripciones', D.pendientes.length]] : []).concat(D.reportes.length ? [['reportes', 'Reportes', T.rep]] : []).concat(D.jefaturas ? [['jefaturas', 'Jefaturas']] : []).map(([k, t, c]) => `<button class="tab${vista === k ? ' on' : ''}" data-v="${k}">${t}${c ? `<span class="ct">${c}</span>` : ''}</button>`).join('')}</div><div id="cont"></div></div>`;
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => { vista = b.dataset.v; pintar(); });
 $('#ref').onclick = cargar; $('#sal').onclick = () => { if (!confirm('¿Cerrar sesión? Después tendrás que escribir tu clave de nuevo. Para volver a las charlas usa «Volver al portal».')) return; try { localStorage.removeItem('perello_cap_persona'); localStorage.removeItem('perello_cap_ruta'); localStorage.removeItem('perello_panel_cache'); sessionStorage.removeItem('perello_panel_auth'); } catch (e) {} AUTH = null; login(); };
-({ resumen: vResumen, personas: vPersonas, reportes: vReportes, inscripciones: vInscripciones, jefaturas: vJefaturas })[vista](T);
+({ resumen: vResumen, personas: vPersonas, reportes: vReportes, fisc: vFisc, inscripciones: vInscripciones, jefaturas: vJefaturas })[vista](T);
 }
 function vResumen(T) {
 const P = D.personas, R = D.reportes, sucs = [...new Set(P.map(p => p.s || '(sin planta)'))].sort();
@@ -129,6 +129,25 @@ document.querySelectorAll('[data-ti]').forEach(b => b.onclick = () => { fTipo = 
 $('#q').oninput = e => { q = e.target.value; clearTimeout(window.__t); window.__t = setTimeout(() => { vPersonas(); const i = $('#q'); i.focus(); i.setSelectionRange(q.length, q.length); }, 250); };
 if ($('#suc')) $('#suc').onchange = e => { fSuc = e.target.value; vPersonas(); };
 enlazarFilas();
+}
+const SINON = { 'reglamento': 'reglamento interno riohs higiene seguridad', 'riohs': 'reglamento interno higiene seguridad', 'rihs': 'reglamento interno higiene seguridad', 'irl': 'induccion obligacion informar riesgos', 'epp': 'epp elementos proteccion personal', 'capacitacion': 'capacitaciones charlas', 'charla': 'capacitaciones charlas', 'ds44': 'ds 44 ds44', 'ds 44': 'ds 44 ds44', 'comite': 'comite paritario cphs', 'cphs': 'comite paritario cphs', 'matriz': 'matriz miper peligros riesgos', 'miper': 'matriz miper peligros riesgos', 'programa': 'programa anual prevencion', 'accidente': 'accidente accidentes investigacion', 'extintor': 'extintores extintor', 'auditoria': 'auditorias auditoria' };
+const nz = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+async function vFisc() {
+if (!FI) { $('#cont').innerHTML = '<div class="cargando">Cargando documentos de fiscalización…</div>';
+try { FI = await fetch(URL_API + '?fisc=' + AUTH.h + '&k=' + encodeURIComponent(AUTH.k)).then(r => r.json()); } catch (e) { FI = { ok: false }; }
+if (!FI.ok) { $('#cont').innerHTML = '<div class="card"><div class="vacio">No se pudo cargar. Intenta ↻ Actualizar.</div></div>'; FI = null; return; } }
+const items = FI.items || [], cats = [...new Set(items.map(i => i.c))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+const words = nz(fQ).split(/\s+/).filter(Boolean).map(w => (SINON[w] || w));
+const lista = items.filter(i => (!fCat || i.c === fCat) && words.every(w => w.split(' ').some(t => nz(i.c + ' ' + i.p + ' ' + i.n).includes(t))));
+const grupos = {}; lista.forEach(i => { (grupos[i.c] = grupos[i.c] || []).push(i); });
+const P = D.personas, qq = nz(fQ), hablaPers = /irl|induccion|ds ?44|trabajador|persona|nomina/.test(qq);
+const sinI = P.filter(p => p.ind === 'falta'), sinD = P.filter(p => !p.ds44);
+$('#cont').innerHTML = `<div class="card"><h3>🔎 MODO FISCALIZACIÓN</h3><div class="filtros"><input class="buscar" id="fq" placeholder="Escribe: reglamento interno, capacitaciones, irl, epp, matriz, comité…" value="${esc(fQ)}"><select id="fcat"><option value="">Todas las carpetas</option>${cats.map(c => `<option${c === fCat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+<div style="font-size:12px;color:#6B7280;margin-bottom:8px">${lista.length} de ${items.length} documentos · índice al ${esc(FI.act || '—')} (se actualiza solo cada hora desde el Drive)</div>
+${hablaPers ? `<div class="card" style="background:#FFF8E1"><b>Estado de personas</b><br>Inducción (IRL) vigente: ${P.length - sinI.length} de ${P.length}${sinI.length ? ' · Sin inducción: ' + sinI.slice(0, 15).map(p => esc(p.n)).join(', ') + (sinI.length > 15 ? '…' : '') : ''}<br>Curso DS 44 con certificado: ${P.length - sinD.length} de ${P.length}${sinD.length ? ' · Pendientes: ' + sinD.slice(0, 15).map(p => esc(p.n)).join(', ') + (sinD.length > 15 ? '…' : '') : ''}</div>` : ''}
+${Object.keys(grupos).map(c => `<div class="card"><b>📁 ${esc(c)}</b> <span class="bdg gr">${grupos[c].length}</span>${grupos[c].slice(0, 80).map(i => `<div class="per" style="display:block"><a href="${esc(i.u)}" target="_blank" rel="noopener"><b>${esc(i.n)}</b></a><div class="sb">${esc(i.p)} · ${esc(i.m)}</div></div>`).join('')}${grupos[c].length > 80 ? '<div class="sb">…afina la búsqueda para ver el resto</div>' : ''}</div>`).join('') || '<div class="vacio">Sin resultados. Prueba con otra palabra.</div>'}</div>`;
+$('#fcat').onchange = e => { fCat = e.target.value; vFisc(); };
+$('#fq').oninput = e => { fQ = e.target.value; clearTimeout(window.__t); window.__t = setTimeout(() => { vFisc(); const i = $('#fq'); i.focus(); i.setSelectionRange(fQ.length, fQ.length); }, 250); };
 }
 function vReportes() {
 const L = D.reportes.filter(r => fRep === 'todos' || (fRep === 'Abierto' ? r.estado !== 'Resuelto' : r.estado === 'Resuelto'));
