@@ -638,8 +638,11 @@
       tiempoMinimo = function (card) {
         if (esAdmin()) { try { clearInterval(_minT); } catch (e) {} const b = document.getElementById('lNext'); if (b) { b.disabled = false; b.textContent = b.textContent.replace(/ \(\d+\)$/, ''); } return; }
         if (st.repaso) { try { clearInterval(_minT); } catch (e) {} const b = document.getElementById('lNext'); if (b) b.disabled = false; return; }   // tema ya aprobado: repaso sin esperar
-        if ((st.attempts || 1) >= 2) {   // reprobó y repite: solo espera en las láminas de las preguntas que falló
-          const mal = st.__malas || [];
+        const prev = (() => { try { const o = JSON.parse(localStorage.getItem('mj_eval_' + location.pathname) || 'null'); if (!o || o.tema !== st.topic.id || o.rut !== st.rut || Date.now() - o.ts > 2 * 864e5) return null;
+          const fall = (o.intentos || []).filter(x => x.tot && x.ok < x.tot); if (!fall.length) return null; const L = st.topic.learn || [], u = fall[fall.length - 1];
+          return [...new Set((u.r || []).filter(x => !x.ok).map(x => L.findIndex(c => c.s && c.s === x.s)).filter(i => i >= 0))]; } catch (e) { return null; } })();
+        if ((st.attempts || 1) >= 2 || prev) {   // reprobó (ahora o en una visita anterior) y repite: solo espera en las láminas de las preguntas que falló
+          const mal = (st.attempts || 1) >= 2 ? (st.__malas || []) : prev;
           if (mal.indexOf(st.li) < 0) { try { clearInterval(_minT); } catch (e) {} const b = document.getElementById('lNext'); if (b) { b.disabled = false; b.textContent = b.textContent.replace(/ \(\d+\)$/, ''); } return; }
           const d0 = st.__done; st.__done = -1; try { return T1.apply(this, arguments); } finally { st.__done = d0; }
         }
