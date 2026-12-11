@@ -371,6 +371,7 @@
         const L = st.topic.learn || [], mal = it ? it.r.filter(x => !x.ok) : [];
         const idx = [...new Set(mal.map(x => L.findIndex(c => c.s && c.s === x.s)).filter(i => i >= 0))].sort((a, b) => a - b);
         st.__repasar = idx.length ? idx[0] : 0;
+        st.__malas = idx;
         $('rTitle').textContent = pass ? '¡Aprobaste!' : 'Casi... repasemos';
         $('rNota').textContent = fmtN(st.nota);
         $('rNota').style.color = pass ? '#81C784' : '#FF8A80';
@@ -637,7 +638,11 @@
       tiempoMinimo = function (card) {
         if (esAdmin()) { try { clearInterval(_minT); } catch (e) {} const b = document.getElementById('lNext'); if (b) { b.disabled = false; b.textContent = b.textContent.replace(/ \(\d+\)$/, ''); } return; }
         if (st.repaso) { try { clearInterval(_minT); } catch (e) {} const b = document.getElementById('lNext'); if (b) b.disabled = false; return; }   // tema ya aprobado: repaso sin esperar
-        if ((st.attempts || 1) >= 2) { try { clearInterval(_minT); } catch (e) {} const b = document.getElementById('lNext'); if (b) { b.disabled = false; b.textContent = b.textContent.replace(/ \(\d+\)$/, ''); } return; }   // reprobó y vuelve a repasar: sin esperar el tiempo mínimo
+        if ((st.attempts || 1) >= 2) {   // reprobó y repite: solo espera en las láminas de las preguntas que falló
+          const mal = st.__malas || [];
+          if (mal.indexOf(st.li) < 0) { try { clearInterval(_minT); } catch (e) {} const b = document.getElementById('lNext'); if (b) { b.disabled = false; b.textContent = b.textContent.replace(/ \(\d+\)$/, ''); } return; }
+          const d0 = st.__done; st.__done = -1; try { return T1.apply(this, arguments); } finally { st.__done = d0; }
+        }
         const r = st.repaso, m = st.modal, pr = window.__pruebas;
         if (m === 'presencial') st.modal = 'distancia'; window.__pruebas = false;
         try { return T1.apply(this, arguments); } finally { st.repaso = r; st.modal = m; window.__pruebas = pr; }
