@@ -233,9 +233,29 @@
     if (typeof answer === 'function' && typeof renderQ === 'function' && !answer.__mejor) {
       const revelar = answer;                     // la corrección original: se usa recién al tocar "Revisar"
       const R0 = renderQ;
-      renderQ = function () { st.sel = null; st.revisada = false; R0.apply(this, arguments); };
+      renderQ = function () {
+        st.sel = null; st.revisada = false; if (!st.qi) st.__hist = [];
+        R0.apply(this, arguments);
+        try {   // 11-12-2026: botón para volver a la pregunta anterior y corregir una respuesta marcada por error (solo en la prueba con nota)
+          let bb = document.getElementById('qBack');
+          if (!bb) { bb = document.createElement('button'); bb.id = 'qBack'; bb.type = 'button'; bb.textContent = '← Volver a la pregunta anterior';
+            bb.style.cssText = 'display:none;width:100%;margin-top:10px;padding:13px;border-radius:14px;border:2px solid #64B5F6;background:transparent;color:#90CAF9;font-size:16px;font-family:inherit;cursor:pointer';
+            const nq = document.getElementById('qNext'); nq.parentNode.insertBefore(bb, nq.nextSibling);
+            bb.onclick = function () {
+              if (!(window.MJ_EVAL && st.mode !== 'ds44' && !st.repaso) || st.qi < 1) return;
+              const h = st.__hist || [], prev = h[st.qi - 1]; if (prev === undefined) return;
+              if (prev) st.ok = Math.max(0, st.ok - 1); else { const k = st.errors.lastIndexOf(st.qi); if (k >= 0) st.errors.splice(k, 1); }
+              h.length = st.qi - 1; st.qi--; try { SFX.play('next'); } catch (e) {} renderQ();
+            };
+          }
+          bb.style.display = (window.MJ_EVAL && st.mode !== 'ds44' && !st.repaso && st.qi > 0 && (st.__hist || [])[st.qi - 1] !== undefined) ? 'block' : 'none';
+        } catch (e) {}
+      };
       answer = function (btn, ok) {
         if (st.revisada) return;
+        if (st.sel && st.sel.btn === btn && window.MJ_EVAL) {   // tocar de nuevo la misma alternativa = quitar la marca
+          btn.classList.remove('sel'); st.sel = null; const nb = document.getElementById('qNext'); nb.style.display = 'none'; try { GUIA.hide(); } catch (e) {} return;
+        }
         document.querySelectorAll('#qBody .sel').forEach(b => b.classList.remove('sel'));
         btn.classList.add('sel'); st.sel = { btn, ok };
         try { SFX.play('next'); } catch (e) {}
@@ -252,6 +272,7 @@
           if (st.mode === 'ds44' || st.repaso || !window.MJ_EVAL) { revelar(st.sel.btn, st.sel.ok); return; }
           // Evaluación con nota: se registra la respuesta SIN mostrar si es correcta (ni color, ni sonido, ni explicación) y se pasa a la siguiente
           try { MJ_EVAL.registrar(st.sel.btn, st.sel.ok); } catch (e) {}
+          try { (st.__hist = st.__hist || [])[st.qi] = !!st.sel.ok; } catch (e) {}
           const s0 = SFX.play, l0 = window.leerYGuiar; SFX.play = () => {}; try { leerYGuiar = () => {}; } catch (e) {}
           try { revelar(st.sel.btn, st.sel.ok); } finally { SFX.play = s0; try { leerYGuiar = l0; } catch (e) {} }
           try { SFX.play('next'); } catch (e) {}
